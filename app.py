@@ -1,4 +1,5 @@
-from flask import Flask, render_template_string
+
+from flask import Flask, render_template_string, request, jsonify
 
 app = Flask(__name__)
 
@@ -6,99 +7,156 @@ HTML = """
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lunar Dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LUNAR | Instagram Dashboard</title>
 <style>
-* {box-sizing:border-box}
-body {
-  margin:0;
-  padding:20px;
-  background:linear-gradient(140deg,#071b27,#17132c);
-  color:#edf1fa;
-  font-family:Arial,sans-serif;
+*{box-sizing:border-box}
+body{
+ margin:0;padding:22px;
+ background:#080d19;color:#eee;
+ font-family:Arial,sans-serif;
 }
-h2 {margin-top:10px}
-.card {
-  background:#171d27;
-  border:1px solid #303746;
-  border-radius:17px;
-  padding:20px;
-  margin:18px 0;
+header{margin-bottom:25px}
+.logo{font-size:25px;font-weight:900;color:#a77cff}
+.sub{color:#8994aa;font-size:13px}
+.card{
+ background:#111a2b;
+ border:1px solid #26334a;
+ border-radius:16px;
+ padding:19px;margin:15px 0;
 }
-.tabs {display:flex;flex-wrap:wrap;gap:10px}
-button {
-  padding:13px;
-  border:1px solid #343b49;
-  border-radius:11px;
-  background:#242b36;
-  color:white;
-  font-weight:bold;
+h3{margin-top:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{
+ background:#18243a;padding:15px;
+ border-radius:12px;
 }
-.active {
-  background:linear-gradient(90deg,#36b8ed,#a34df2);
+.number{font-size:24px;font-weight:bold}
+small{color:#91a0b9}
+button{
+ border:0;border-radius:10px;
+ padding:12px 16px;
+ color:white;background:#263653;
+ font-weight:bold;margin:4px 2px;
 }
-.status {color:#ffbd50}
-input {
-  display:block;
-  width:100%;
-  padding:14px;
-  margin:12px 0;
-  background:#0d1119;
-  border:1px solid #343b49;
-  border-radius:10px;
-  color:white;
+.primary{
+ background:linear-gradient(100deg,#536bff,#a34df2);
 }
-.green {background:#32bd62;color:#071b0c}
+input,textarea{
+ width:100%;padding:13px;
+ background:#091222;color:white;
+ border:1px solid #34425b;
+ border-radius:10px;margin:9px 0;
+}
+textarea{min-height:100px}
+.account{
+ padding:13px;background:#18243a;
+ border-radius:12px;margin:10px 0;
+}
+.green{color:#58e6a0}
 </style>
 </head>
 <body>
-
-<h2>🤖 LUNAR DASHBOARD</h2>
-<p>Account Management Panel</p>
+<header>
+ <div class="logo">◈ LUNAR</div>
+ <div class="sub">INSTAGRAM MANAGEMENT PANEL</div>
+</header>
 
 <div class="card">
-  <h3>Dashboard Navigation</h3>
-  <div class="tabs">
-    <button class="active">🚀 Dashboard</button>
-    <button onclick="alert('Session management')">📡 Sessions</button>
-    <button onclick="alert('Settings')">⚙️ Settings</button>
-    <button onclick="alert('Logs')">🔔 Logs</button>
+ <h3>Dashboard Overview</h3>
+ <div class="grid">
+  <div class="stat">
+   <small>Accounts</small>
+   <div class="number" id="accounts">0</div>
   </div>
+  <div class="stat">
+   <small>System Status</small>
+   <div class="number green">ONLINE</div>
+  </div>
+  <div class="stat">
+   <small>Templates</small>
+   <div class="number" id="templates">0</div>
+  </div>
+  <div class="stat">
+   <small>Active Tasks</small>
+   <div class="number">0</div>
+  </div>
+ </div>
 </div>
 
 <div class="card">
-  <h3>System Overview</h3>
-  <p>Server Status: <span class="status">● Online</span></p>
-  <p>Dashboard: Running</p>
-  <p>Active Tasks: 0</p>
-  <p>Errors: 0</p>
+ <h3>Instagram Accounts</h3>
+ <p class="sub">Manage your connected account records</p>
+ <input id="username" placeholder="Instagram username">
+ <button class="primary" onclick="addAccount()">
+  + Add Account
+ </button>
+ <div id="accountList"></div>
 </div>
 
 <div class="card">
-  <h3>Session Management</h3>
-  <input placeholder="Session display name">
-  <button class="active"
-    onclick="alert('Demo interface only')">
-    Add Session
-  </button>
+ <h3>Message Templates</h3>
+ <input id="title" placeholder="Template name">
+ <textarea id="message"
+ placeholder="Write an announcement for opted-in recipients"></textarea>
+ <button class="primary" onclick="saveTemplate()">
+  Save Template
+ </button>
+ <div id="templateList"></div>
 </div>
 
 <div class="card">
-  <h3>Task Monitor</h3>
-  <p>Status: Stopped</p>
-  <button class="green"
-    onclick="alert('Demo control only')">
-    ▶ Start
-  </button>
-  <button onclick="alert('Demo control only')">
-    ■ Stop
-  </button>
+ <h3>Activity Monitor</h3>
+ <p class="green">● Dashboard running</p>
+ <p class="sub">Automation: Disabled</p>
+ <p class="sub">Instagram API: Not connected</p>
+ <p class="sub">No messages sent</p>
 </div>
 
-<p style="text-align:center;color:#8993a5">
-Lunar Dashboard © 2026
-</p>
+<footer class="sub" style="text-align:center">
+ LUNAR DASHBOARD © 2026
+</footer>
 
+<script>
+let accounts=[];
+let templates=[];
+
+function addAccount(){
+ let name=document.getElementById('username').value.trim();
+ if(!name)return;
+ accounts.push(name);
+ document.getElementById('username').value='';
+ render();
+}
+
+function saveTemplate(){
+ let title=document.getElementById('title').value.trim();
+ let message=document.getElementById('message').value.trim();
+ if(!title||!message)return;
+ templates.push({title,message});
+ document.getElementById('title').value='';
+ document.getElementById('message').value='';
+ render();
+}
+
+function render(){
+ document.getElementById('accounts').innerText=accounts.length;
+ document.getElementById('templates').innerText=templates.length;
+
+ document.getElementById('accountList').innerHTML=
+ accounts.map(a=>`<div class="account">@${escapeHTML(a)}</div>`).join('');
+
+ document.getElementById('templateList').innerHTML=
+ templates.map(t=>`<div class="account"><b>${escapeHTML(t.title)}</b><p>${escapeHTML(t.message)}</p></div>`).join('');
+}
+
+function escapeHTML(s){
+ return s.replace(/[&<>"']/g,c=>({
+ '&':'&amp;','<':'&lt;','>':'&gt;',
+ '"':'&quot;',"'":'&#39;'
+ })[c]);
+}
+</script>
 </body>
 </html>
 """
@@ -106,6 +164,10 @@ Lunar Dashboard © 2026
 @app.route("/")
 def home():
     return render_template_string(HTML)
+
+@app.route("/health")
+def health():
+    return jsonify({"status": "online"})
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
